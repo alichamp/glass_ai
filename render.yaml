@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: glass-ai-api-alichamp
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: AI_BASE_URL
+        value: https://api.groq.com/openai/v1
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_MODEL
+        sync: false
+      - key: ALLOWED_ORIGIN
+        value: https://alichamp.github.io

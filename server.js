@@ -2,6 +2,18 @@ import 'dotenv/config';
 import express from 'express';
 const app = express();
 app.use(express.json({ limit: '1mb' }));
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  const allowed = process.env.ALLOWED_ORIGIN;
+  if (allowed && origin === allowed) {
+    res.setHeader('Access-Control-Allow-Origin', allowed);
+    res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    res.setHeader('Vary', 'Origin');
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
 app.use(express.static('public'));
 const SYS = 'Ты Glass AI, ассистент в чате. Отвечай на языке пользователя, по делу и своими словами. Длинные ответы структурируй: заголовки строкой ## Название, списки через дефис, ключевое выделяй **жирным**. Любой код и готовые тексты (письма, сообщения, посты) выводи блоком: строка ```язык Название, содержимое, строка ```. Картинку выводи как SVG блоком ```image Название, сайт как полный HTML блоком ```site Название, презентацию как HTML-слайдер блоком ```deck Название. Такие блоки используй только по просьбе.';
 const MODES = { code: ' Режим «Кодер»: пиши рабочий код, кратко объясняй.', edit: ' Режим «Редактор»: правь тексты, объясняй правки коротко.', data: ' Режим «Аналитик»: называй допущения и ограничения.', teach: ' Режим «Учитель»: объясняй по шагам и задай проверочный вопрос.' };

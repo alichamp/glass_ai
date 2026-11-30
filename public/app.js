@@ -1,4 +1,4 @@
-const API=CFG.API,$=s=>document.querySelector(s),
+const API=CFG.API,CHAT_API=CFG.CHAT_API||'/api/chat',$=s=>document.querySelector(s),
 el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},
 esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),
 P=document.body.dataset.page,need=document.body.hasAttribute('data-auth'),
@@ -58,7 +58,7 @@ const persist=async()=>{try{const body={userId:U.id,title:chat.title,mode:chat.m
 const send=async t=>{t=t.trim();const last=chat.messages[chat.messages.length-1],retry=!t&&last&&last.r=='u';if((!t&&!retry)||busy)return;busy=true;speed(true);bgFlash();inp.value='';chat.mode=$('#mode').value;
 if(!retry){chat.messages.push({r:'u',x:t});if(!chat.title)chat.title=t.slice(0,40)}draw();const w=el('div','m g','Думает…');msgs.append(w);msgs.scrollTop=1e9;
 await persist()
-try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:chat.mode,messages:chat.messages.map(m=>({role:m.r=='u'?'user':'assistant',content:m.x}))})}).then(r=>r.json());if(r.error)throw Error(r.error);chat.messages.push({r:'a',x:r.text});bgFlash();await persist()}
+try{const response=await fetch(CHAT_API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:chat.mode,messages:chat.messages.map(m=>({role:m.r=='u'?'user':'assistant',content:m.x}))})}),raw=await response.text();let r;try{r=JSON.parse(raw)}catch{throw Error(response.status===404?'Сервер ИИ не подключён: GitHub Pages не запускает server.js. Разместите Node.js сервер и укажите CHAT_API в public/config.js.':'Сервер ИИ вернул не JSON (HTTP '+response.status+').')}if(!response.ok||r.error)throw Error(r.error||'HTTP '+response.status);chat.messages.push({r:'a',x:r.text});bgFlash();await persist()}
 catch(e){w.textContent='Ошибка: '+e.message+' — ваше сообщение сохранено. Чтобы повторить, нажмите «Отправить» при пустом поле.';busy=false;speed(false);return}
 busy=false;speed(false);draw()};
 $('#f').onsubmit=e=>{e.preventDefault();send(inp.value)};inp.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send(inp.value)}};
