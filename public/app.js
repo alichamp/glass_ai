@@ -1,0 +1,66 @@
+const API=CFG.API,$=s=>document.querySelector(s),
+el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e},
+esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])),
+P=document.body.dataset.page,need=document.body.hasAttribute('data-auth'),
+U=(()=>{try{return JSON.parse(localStorage.ga_user)}catch{return null}})();
+async function j(p,o={}){const r=await fetch(API+p,{headers:{'Content-Type':'application/json'},...o,body:o.body?JSON.stringify(o.body):undefined});if(!r.ok)throw Error(r.status+' '+(await r.text()).slice(0,150));return r.json()}
+const list=p=>j(p).catch(()=>[]);
+const hex=b=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');
+async function hash(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:new TextEncoder().encode(salt),iterations:100000,hash:'SHA-256'},k,256))}
+const find=async u=>(await list('/users?username='+encodeURIComponent(u))).find(x=>x.username.toLowerCase()==u.toLowerCase());
+const save=r=>localStorage.ga_user=JSON.stringify({id:r.id,name:r.name});
+async function register(u,n,p){if(await find(u))throw Error('Логин занят');const s=crypto.randomUUID();save(await j('/users',{method:'POST',body:{username:u,name:n||u,passwordHash:s+':'+await hash(p,s),createdAt:Date.now()}}))}
+async function login(u,p){const x=await find(u);if(!x)throw Error('Неверный логин или пароль');const[s,h]=x.passwordHash.split(':');if(await hash(p,s)!=h)throw Error('Неверный логин или пароль');save(x)}
+const NAV=[['index','Чат'],['history','История'],['faq','FAQ'],['docs','Документация'],['examples','Примеры']];
+document.body.insertAdjacentHTML('afterbegin',`<div class="bg"><video id="bgv" src="videos/chat-bg.mp4" autoplay muted loop playsinline></video></div><header class="g"><b>Glass AI</b>${NAV.map(([f,t])=>`<a href="${f}.html" class="${f==P?'on':''}">${t}</a>`).join('')}${U?`<a href="#" id="out">${esc(U.name)} · выйти</a>`:''}</header>`);
+$('#out')&&($('#out').onclick=e=>{e.preventDefault();localStorage.removeItem('ga_user');location='index.html'});
+let rate=.7,target=.7;const bgv=$('#bgv');(function s(){const d=target-rate;if(Math.abs(d)>.004){rate+=d*.05;bgv.playbackRate=rate}requestAnimationFrame(s)})();const speed=()=>target=.7;let bgFlashTimer;const bgFlash=()=>{bgv.classList.remove('flash');void bgv.offsetWidth;bgv.classList.add('flash');clearTimeout(bgFlashTimer);bgFlashTimer=setTimeout(()=>bgv.classList.remove('flash'),500)};
+if(need&&!U){let reg=false;document.body.insertAdjacentHTML('beforeend',`<div class="auth"><video src="videos/login-bg.mp4" autoplay muted loop playsinline></video><form class="g" id="af"><h2 id="at">Вход</h2><input class="fld" id="an" placeholder="Имя" hidden><input class="fld" id="au" placeholder="Логин" required><input class="fld" id="ap" type="password" placeholder="Пароль, от 6 символов" minlength="6" required><small>Не используйте пароль от других сервисов.</small><p id="ae"></p><button class="btn">Войти</button><a href="#" id="sw">Регистрация</a></form></div>`);
+$('#sw').onclick=e=>{e.preventDefault();reg=!reg;$('#an').hidden=!reg;$('#at').textContent=reg?'Регистрация':'Вход';$('#sw').textContent=reg?'Уже есть аккаунт':'Регистрация';$('#af .btn').textContent=reg?'Создать аккаунт':'Войти'};
+$('#af').onsubmit=async e=>{e.preventDefault();try{reg?await register($('#au').value.trim(),$('#an').value.trim(),$('#ap').value):await login($('#au').value.trim(),$('#ap').value);location.reload()}catch(x){$('#ae').textContent=isNaN(x.message)?x.message:'Ошибка сервера данных ('+x.message+'). Проверьте адрес в config.js'}}}
+else{
+if(P=='faq')fetch('data/faq.json').then(r=>r.json()).then(d=>{const box=$('#list'),q=$('#q'),draw=()=>{box.innerHTML='';d.filter(x=>(x.q+x.a).toLowerCase().includes(q.value.toLowerCase())).forEach(x=>{const e=el('details','g card');e.append(el('summary',null,x.q),el('p',null,x.a));box.append(e)})};q.oninput=draw;draw()});
+if(P=='docs')fetch('data/docs.json').then(r=>r.json()).then(d=>{const nav=$('#nav'),body=$('#body'),show=i=>{body.innerHTML='';body.append(el('h2',null,d[i].title),...d[i].text.map(t=>el('p',null,t)));[...nav.children].forEach((b,k)=>b.classList.toggle('on',k==i))};d.forEach((s,i)=>{const b=el('button','tab',s.title);b.onclick=()=>show(i);nav.append(b)});show(0)});
+if(P=='examples')fetch('data/examples.json').then(r=>r.json()).then(d=>{const box=$('#list'),f=$('#f'),draw=()=>{box.innerHTML='';d.filter(x=>!f.value||x.mode==f.value).forEach(x=>{const c=el('div','g card'),b=el('button','btn','Попробовать');b.onclick=()=>location='index.html?mode='+x.mode+'&prompt='+encodeURIComponent(x.prompt);c.append(el('h3',null,x.title),el('p',null,x.prompt),b);box.append(c)})};f.onchange=draw;draw()});
+if(P=='history'&&U)(async()=>{let L=await list('/chats?userId='+U.id);const box=$('#list'),q=$('#q'),s=$('#s'),draw=()=>{box.innerHTML='';const a=L.filter(c=>c.title.toLowerCase().includes(q.value.toLowerCase())).sort((x,y)=>s.value=='az'?x.title.localeCompare(y.title):s.value=='old'?x.updatedAt-y.updatedAt:y.updatedAt-x.updatedAt);if(!a.length)box.textContent='Чатов пока нет.';a.forEach(c=>{const r=el('div','g card row'),o=el('a',null,c.title+' · '+new Date(c.updatedAt).toLocaleDateString('ru-RU')),d=el('button','btn','Удалить');o.href='index.html?chat='+c.id;d.onclick=async()=>{await j('/chats/'+c.id,{method:'DELETE'});L=L.filter(z=>z!=c);draw()};r.append(o,d);box.append(r)})};q.oninput=s.onchange=draw;draw()})();
+if(P=='index'&&U)(async()=>{
+const msgs=$('#msgs'),inp=$('#in'),qs=new URLSearchParams(location.search);let busy=false,chat={title:'',mode:qs.get('mode')||'base',messages:[]};
+if(qs.get('chat')){const c=await j('/chats/'+qs.get('chat')).catch(()=>null);if(c&&c.userId==U.id)chat={...c,messages:JSON.parse(c.messages||'[]')}}
+const st=el('div');st.style.cssText='font-size:12px;color:var(--ink2);padding:6px 8px';msgs.after(st);
+$('#mode').value=chat.mode;
+const inl=s=>esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`(.+?)`/g,'<code>$1</code>');
+const EXT={python:'py',py:'py',javascript:'js',js:'js',typescript:'ts',ts:'ts',jsx:'jsx',tsx:'tsx',html:'html',css:'css',json:'json',text:'txt',txt:'txt',markdown:'md',md:'md',bash:'sh',sh:'sh',shell:'sh',java:'java',cpp:'cpp','c++':'cpp',c:'c',csharp:'cs',cs:'cs',sql:'sql',php:'php',go:'go',rust:'rs',xml:'xml',yaml:'yml',yml:'yml',svg:'svg'};
+const fname=(n,l)=>String(n||l||'file').replace(/[\\/:*?"<>|]+/g,'').trim().replace(/\s+/g,'-').slice(0,40)||'file';
+const dlBlob=(name,b)=>{const a=el('a');a.href=URL.createObjectURL(b);a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500)};
+const dl=(name,txt,mime)=>dlBlob(name,new Blob([txt],{type:mime||'text/plain;charset=utf-8'}));
+const flash=(b,t)=>{const o=b.textContent;b.textContent=t;setTimeout(()=>b.textContent=o,1500)};
+const btn=(t,fn)=>{const b=el('button','cp',t);b.type='button';b.onclick=()=>fn(b);return b};
+const copyBtn=c=>btn('Копировать',b=>navigator.clipboard.writeText(c).then(()=>flash(b,'Скопировано'),()=>flash(b,'Не удалось')));
+const IMGDOC=c=>'<!doctype html><meta charset="utf-8"><style>html,body{margin:0;height:100%;overflow:hidden;background:#0b0830}svg{display:block;width:100%;height:100%}</style>'+c;
+const png=(svg,name)=>{const u=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),im=new Image();im.onload=()=>{const w=im.naturalWidth||1200,h=im.naturalHeight||800,k=Math.max(1,1600/w),c=document.createElement('canvas');c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>dlBlob(name+'.png',b));URL.revokeObjectURL(u)};im.onerror=()=>alert('Не удалось сохранить PNG, скачайте SVG');im.src=u};
+const full=doc=>{const o=el('div','fs'),f=el('iframe'),x=el('button','fsx','✕ Закрыть');f.setAttribute('sandbox','allow-scripts');f.srcdoc=doc;
+const close=()=>{document.removeEventListener('keydown',esc);document.removeEventListener('fullscreenchange',fc);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});o.remove()},esc=e=>{if(e.key=='Escape')close()},fc=()=>{if(!document.fullscreenElement)close()};
+x.onclick=close;o.append(f,x);document.body.append(o);document.addEventListener('keydown',esc);
+if(o.requestFullscreen)o.requestFullscreen().then(()=>document.addEventListener('fullscreenchange',fc)).catch(()=>{})};
+const fmt=t=>{const box=el('div','md');t.split(/(```[\s\S]*?(?:```|$))/).forEach(p=>{
+if(p.startsWith('```')){const m=/^```([\w+#.-]*)[ \t]*([^\n]*)\n?([\s\S]*?)(?:```)?$/.exec(p),l=(m[1]||'text').toLowerCase(),title=m[2].trim(),c=m[3].replace(/\n$/,''),d=el('div','file'),h=el('div','fh'),bs=el('div','tb'),art=/^(image|site|deck)$/.test(l);
+h.append(el('span',null,art?(title||l):(title?title+' · '+l:l)),bs);
+if(art){const doc=l=='image'?IMGDOC(c):c,f=el('iframe');f.setAttribute('sandbox','allow-scripts');f.srcdoc=doc;if(l=='image')f.className='img';
+bs.append(copyBtn(c),btn('Скачать',()=>dl(fname(title,l)+(l=='image'?'.svg':'.html'),c,l=='image'?'image/svg+xml':'text/html')));
+if(l=='image')bs.append(btn('PNG',()=>png(c,fname(title,l))));
+bs.append(btn('На весь экран',()=>full(doc)));
+if(l=='site'){const code=el('pre','site-code',c),toggle=btn('Показать код',b=>{const show=code.hidden;code.hidden=!show;f.hidden=show;b.textContent=show?'Скрыть код':'Показать код';b.setAttribute('aria-expanded',String(show))});code.hidden=true;toggle.setAttribute('aria-expanded','false');bs.append(toggle);d.append(h,f,code)}else d.append(h,f)}
+else{bs.append(copyBtn(c),btn('Скачать',()=>dl(fname(title,l)+'.'+(EXT[l]||'txt'),c)));d.append(h,el('pre',null,c))}
+box.append(d)}
+else if(p.trim()){const d=el('div');d.innerHTML=p.trim().split('\n').map(x=>{const h=/^#{1,3}\s+(.*)/.exec(x),li=/^\s*[-*]\s+(.*)/.exec(x);return h?'<h3>'+inl(h[1])+'</h3>':li?'<li>'+inl(li[1])+'</li>':'<p>'+inl(x)+'</p>'}).join('');box.append(d)}});return box};
+const draw=()=>{msgs.innerHTML=chat.messages.length?'':'<div class="welcome"><div class="welcome-mark">✦</div><div class="welcome-tag">GLASS AI · ПРОСТРАНСТВО ДЛЯ ИДЕЙ</div><h1>С чего начнём?</h1><p class="welcome-copy">Выберите подсказку или задайте свой вопрос.</p><div class="welcome-grid"><button type="button" class="welcome-card" data-prompt="Помоги придумать необычную идею для моего проекта" onclick="document.getElementById(&quot;in&quot;).value=this.dataset.prompt;document.getElementById(&quot;in&quot;).focus()"><span class="welcome-icon">✎</span><span class="welcome-card-title">Придумать идею</span><span class="welcome-card-copy">Для сайта, текста или нового проекта</span></button><button type="button" class="welcome-card" data-prompt="Объясни простыми словами, как работает API" onclick="document.getElementById(&quot;in&quot;).value=this.dataset.prompt;document.getElementById(&quot;in&quot;).focus()"><span class="welcome-icon">⌘</span><span class="welcome-card-title">Разобраться с кодом</span><span class="welcome-card-copy">Разберём понятия и найдём решение</span></button><button type="button" class="welcome-card" data-prompt="Помоги составить пошаговый план для моей цели" onclick="document.getElementById(&quot;in&quot;).value=this.dataset.prompt;document.getElementById(&quot;in&quot;).focus()"><span class="welcome-icon">◈</span><span class="welcome-card-title">Составить план</span><span class="welcome-card-copy">Разложим большую цель на шаги</span></button></div></div>';;chat.messages.forEach(m=>{const d=el('div','m '+(m.r=='u'?'me':'g'));m.r=='u'?d.textContent=m.x:d.append(fmt(m.x));msgs.append(d)});msgs.scrollTop=1e9};
+const persist=async()=>{try{const body={userId:U.id,title:chat.title,mode:chat.mode,messages:JSON.stringify(chat.messages),updatedAt:Date.now()},s=chat.id?await j('/chats/'+chat.id,{method:'PUT',body}):await j('/chats',{method:'POST',body});if(!chat.id){chat.id=s.id;history.replaceState(null,'','?chat='+s.id)}st.textContent='Сохранено в базе ✓'}catch(e){st.textContent='Не сохранено в базу: '+e.message}};
+const send=async t=>{t=t.trim();const last=chat.messages[chat.messages.length-1],retry=!t&&last&&last.r=='u';if((!t&&!retry)||busy)return;busy=true;speed(true);bgFlash();inp.value='';chat.mode=$('#mode').value;
+if(!retry){chat.messages.push({r:'u',x:t});if(!chat.title)chat.title=t.slice(0,40)}draw();const w=el('div','m g','Думает…');msgs.append(w);msgs.scrollTop=1e9;
+await persist()
+try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:chat.mode,messages:chat.messages.map(m=>({role:m.r=='u'?'user':'assistant',content:m.x}))})}).then(r=>r.json());if(r.error)throw Error(r.error);chat.messages.push({r:'a',x:r.text});bgFlash();await persist()}
+catch(e){w.textContent='Ошибка: '+e.message+' — ваше сообщение сохранено. Чтобы повторить, нажмите «Отправить» при пустом поле.';busy=false;speed(false);return}
+busy=false;speed(false);draw()};
+$('#f').onsubmit=e=>{e.preventDefault();send(inp.value)};inp.onkeydown=e=>{if(e.key=='Enter'&&!e.shiftKey){e.preventDefault();send(inp.value)}};
+draw();if(qs.get('prompt')&&!qs.get('chat'))send(qs.get('prompt'))})();
+}

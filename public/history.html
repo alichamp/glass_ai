@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Glass AI — история</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body data-page="history" data-auth>
+    <main>
+      <h1>История чатов</h1>
+      <div class="bar">
+        <input id="q" class="fld" placeholder="Поиск по чатам">
+        <select id="s" class="fld" style="width:200px">
+          <option value="new">Сначала новые</option>
+          <option value="old">Сначала старые</option>
+          <option value="az">По алфавиту</option>
+        </select>
+      </div>
+      <div id="list"></div>
+    </main>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

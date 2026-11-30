@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Glass AI — чат</title>
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body data-page="index" data-auth>
+    <main>
+      <section class="g card chat">
+        <div id="msgs"></div>
+        <form id="f">
+          <select id="mode" class="fld">
+            <option value="base">Обычный</option>
+            <option value="code">Кодер</option>
+            <option value="edit">Редактор</option>
+            <option value="data">Аналитик</option>
+            <option value="teach">Учитель</option>
+          </select>
+          <textarea id="in" class="fld" rows="1" placeholder="Напишите сообщение…"></textarea>
+          <button class="btn">Отправить</button>
+        </form>
+      </section>
+    </main>
+    <script src="config.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
